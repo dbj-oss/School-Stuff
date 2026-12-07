@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Flashcard Set Up</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=IBM+Plex+Mono:wght@400;500&family=Source+Sans+3:wght@400;600&display=swap">
+<style>
+/* Same layout as the Eigen Flashcards deck, aqua/blue palette, no section picker. */
+:root{
+  --bg:#CDEEF3; --paper:#EAF8FA; --grid:rgba(30,130,165,.13); --ink:#0E2E3A; --muted:#3C6470;
+  --line:#A5D6E0; --accent:#7CCFDD; --accent-text:#0F6378; --accent-ink:#06262F; --good:#2B7A57; --good-ink:#FFFFFF; --warn:#A8501C; --warn-ink:#FFFFFF; --soft:#D9F1F5;
+  --display:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;
+  --body:'Source Sans 3','Segoe UI',system-ui,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0;text-wrap:balance}
+.sub{color:var(--muted);margin:6px 0 0;font-size:16px}
+.batch{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0}
+
+details.cheat{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:0 16px}
+details.cheat summary{cursor:pointer;font-family:var(--display);font-weight:700;padding:12px 0;min-height:44px;display:flex;align-items:center}
+details.cheat ul{margin:0 0 14px;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:16px}
+
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mode{font-family:var(--display);font-weight:700;font-size:16px;min-height:52px;border-radius:10px;border:2px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;padding:6px 10px;line-height:1.2}
+.mode small{display:block;font-family:var(--mono);font-weight:400;font-size:12px;color:var(--muted)}
+.mode[aria-pressed=true]{background:var(--accent);border-color:var(--accent-text);color:var(--accent-ink)}
+.mode[aria-pressed=true] small{color:var(--accent-ink)}
+
+.chips{display:flex;flex-direction:column;gap:14px}.cg{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px}
+.chip{font-family:var(--mono);font-size:14px;min-height:40px;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:8px;cursor:pointer}
+.chip.cur{outline:2px solid var(--accent-text);outline-offset:1px;font-weight:500}
+.missonly .chip.got{background:transparent;border-style:dashed;color:var(--muted);opacity:.4;cursor:default}
+.chip.got{background:var(--good);border-color:var(--good);color:var(--good-ink)}
+.chip.again{background:var(--warn);border-color:var(--warn);color:var(--warn-ink)}
+.progress{font-family:var(--mono);font-size:13px;color:var(--muted);margin:0}
+
+.card{background-color:var(--paper);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:24px 24px;border:1px solid var(--line);border-radius:12px;padding:20px;
+  display:flex;flex-direction:column;gap:16px;min-width:0}
+.card.flip{animation:flipin .22s ease-out}
+@keyframes flipin{from{transform:rotateX(70deg);opacity:.2}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.card.flip{animation:none}}
+.front{cursor:pointer;min-height:240px;justify-content:space-between}
+.front:focus-visible,.btn:focus-visible,.chip:focus-visible,.mode:focus-visible,summary:focus-visible{outline:3px solid var(--accent-text);outline-offset:2px}
+.head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline}
+.no{font-family:var(--display);font-weight:700;font-size:20px}
+.tag{font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-text)}
+.q{font-size:20px;line-height:1.9;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
+.q .note{font-size:15px;line-height:1.45;color:var(--muted);flex-basis:100%}
+.hint{margin:0;color:var(--muted);font-size:14px}
+
+.answer{background:var(--accent);color:var(--accent-ink);border-radius:8px;padding:12px 14px;font-weight:600;line-height:1.45}
+.answer small{display:block;font-family:var(--mono);font-weight:400;letter-spacing:.08em;text-transform:uppercase;font-size:11px;opacity:.85;margin-bottom:2px}
+.answer .eq{font-weight:500}
+.verdict{border-radius:8px;padding:10px 14px;font-family:var(--display);font-weight:700}
+.verdict.ok{background:var(--good);color:var(--good-ink)}
+.verdict.bad{background:var(--warn);color:var(--warn-ink)}
+ol.steps{list-style:none;counter-reset:s;margin:0;padding:0;display:flex;flex-direction:column;gap:16px}
+ol.steps>li{counter-increment:s;position:relative;padding-left:40px;min-width:0}
+ol.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;
+  background:var(--soft);color:var(--accent-text);border:1px solid var(--line);font-family:var(--mono);font-size:13px;display:grid;place-items:center}
+ol.steps h4{margin:0 0 2px;font-family:var(--display);font-size:17px}
+ol.steps p{margin:0 0 6px}
+.formula{background:var(--paper);border:2px solid var(--accent-text);border-radius:8px;padding:10px 14px}
+.formula small{display:block;font-family:var(--mono);letter-spacing:.08em;text-transform:uppercase;font-size:11px;color:var(--accent-text);margin-bottom:4px}
+.formula .eq{font-size:15px;margin:4px 0}
+.formula .fd{overflow-x:auto;overflow-y:hidden}
+.formula .katex-display{margin:8px 0}
+.formula p{margin:6px 0;font-size:16px;color:var(--ink);line-height:1.5}
+.formula .katex{font-size:1.05em}
+.tip{background:var(--soft);border:1px dashed var(--line);border-radius:8px;padding:10px 12px;font-size:16px}
+.tip b{font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-text);margin-right:6px}
+
+.eq{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:6px 0;max-width:100%;overflow-x:auto;padding:2px 0;font-family:var(--mono);font-size:15px}
+.eq b{font-weight:500;color:var(--muted)}
+.eq strong{font-weight:600}
+.mx{display:inline-grid;grid-template-columns:repeat(var(--c),auto);gap:3px 14px;padding:4px 9px;
+  border-left:2px solid var(--ink);border-right:2px solid var(--ink);border-radius:5px;text-align:center;white-space:nowrap}
+.mx span{display:block}
+.mx span.bar{border-left:1.5px solid var(--muted);padding-left:10px}
+.op{border-left:3px solid var(--line);padding-left:10px;margin:8px 0}
+.op .lab{font-family:var(--mono);font-size:13px;font-weight:500;color:var(--accent-text)}
+.op .eq{margin:2px 0}
+.now{font-family:var(--mono);font-size:12px;color:var(--muted)}
+code{font-family:var(--mono);font-size:.92em;background:var(--soft);padding:0 4px;border-radius:4px}
+.yes{color:var(--good);font-weight:600}
+
+.tfbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tfbtns .btn{min-height:56px;font-size:18px}
+.rate{display:flex;gap:10px;flex-wrap:wrap}
+.rate .btn.good.on{background:var(--good);color:var(--good-ink)}
+.rate .btn.warn.on{background:var(--warn);color:var(--warn-ink)}
+.mk{display:inline-block;font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;border-radius:4px;padding:1px 7px;margin-left:8px;vertical-align:middle;font-weight:500}
+.mk.got{background:var(--good);color:var(--good-ink)}
+.mk.again{background:var(--warn);color:var(--warn-ink)}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,16px);opacity:0;pointer-events:none;z-index:20;font-family:var(--display);font-weight:700;font-size:16px;padding:10px 18px;border-radius:99px;box-shadow:0 6px 18px rgba(14,46,58,.25);transition:opacity .18s,transform .18s;max-width:calc(100vw - 32px);text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast.got{background:var(--good);color:var(--good-ink)}
+#toast.again{background:var(--warn);color:var(--warn-ink)}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+.nav{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:10px}
+.btn{font-family:var(--display);font-weight:700;font-size:16px;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;padding:0 14px}
+.btn.main{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.good{border-color:var(--good);color:var(--good)}
+.btn.warn{border-color:var(--warn);color:var(--warn)}
+#missrow{display:flex;flex-direction:column;gap:8px}
+#missrow .btn:disabled{opacity:.45;cursor:default}
+.btn.clr{background:#1E5B8C;border-color:#1E5B8C;color:#FFFFFF}
+.tools{display:grid;grid-template-columns:1.4fr 1fr;gap:10px}
+.card.back{cursor:pointer}
+.kbd{color:var(--muted);font-size:13px;margin:0}
+.opt{position:relative;display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:48px;cursor:pointer;background:var(--paper);min-width:0}
+.opt input{position:absolute;opacity:0;width:1px;height:1px}
+.opt .box{flex:none;width:22px;height:22px;border:2px solid var(--muted);border-radius:5px;display:grid;place-items:center;font-size:15px;line-height:1;color:transparent}
+.opt.on{border-color:var(--accent);background:var(--soft)}
+.opt.on .box{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.opt:focus-within{outline:3px solid var(--accent-text);outline-offset:2px}
+.opt .ot{min-width:0;flex:1;font-size:16px;line-height:1.25}
+.opt .ot b{font-family:var(--mono);margin-right:8px;color:var(--accent-text)}
+.opt .cnt{font-family:var(--mono);font-size:12px;color:var(--muted);flex:none}
+.empty{font-family:var(--display);font-weight:700;font-size:20px;color:var(--ink);margin:0}
+</style></head><body>
+
+<div class="wrap">
+  <header>
+    <p class="batch" id="batch">Course name</p>
+    <h1>Flashcard Set Up</h1>
+    <p class="sub">Pick a mode, then tap a card to flip it.</p>
+  </header>
+
+  <details class="cheat">
+    <summary>Quick rules (read once, then use the cards)</summary>
+    <ul>
+      <li><b>Rule name:</b> add your quick rules here, one per line.</li>
+    </ul>
+  </details>
+
+  <div class="modes" id="modes" role="group" aria-label="Card type"></div>
+  <div id="missrow"></div>
+  <nav class="chips" id="chips" aria-label="Jump to a card"></nav>
+  <p class="progress" id="progress"></p>
+
+  <section id="stage" aria-live="polite"></section>
+
+  <div class="nav">
+    <button class="btn" id="prev" type="button">← Back</button>
+    <button class="btn main" id="flipbtn" type="button">Flip card</button>
+    <button class="btn" id="next" type="button">Next →</button>
+  </div>
+  <div class="tools"><button class="btn" id="shuf" type="button">Shuffle cards</button><button class="btn" id="reshuf" type="button">Reshuffle</button></div>
+  <p class="kbd">Keyboard: ← → to move, Space to flip. On a True or False card, T or F answers.</p>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+/* ---------- tiny math-layout helpers (same as the Eigen deck) ---------- */
+/* non-integers print as fractions (7/2, not 3.5) */
+const frac = x => { for (let d = 2; d <= 100; d++) { const n = Math.round(x * d); if (Math.abs(n / d - x) < 1e-9) return n + '/' + d; } return String(x); };
+const f = n => (typeof n === 'number' && !Number.isInteger(n) ? frac(n) : String(n)).replace('-', '−');
+const p = n => n < 0 || !Number.isInteger(n) ? `(${f(n)})` : f(n);
+const cell = x => typeof x === 'number' ? f(x) : x;
+/* aug: true = bar before the last column, or a number = how many columns sit left of the bar */
+const m = (rows, aug) => { const c = rows[0].length, b = aug === true ? c - 1 : aug; return `<span class="mx" style="--c:${c}">${rows.flat().map((x, i) => `<span${aug && i % c === b ? ' class="bar"' : ''}>${cell(x)}</span>`).join('')}</span>`; };
+const col = a => m(a.map(x => [x]));
+const rv = a => m([a]);
+const Id = n => Array.from({length:n}, (_, i) => Array.from({length:n}, (_, j) => i === j ? 1 : 0));
+const mulMat = (A, v) => A.map(r => r.reduce((s, a, j) => s + a * v[j], 0));
+const shift = (A, l) => A.map((r, i) => r.map((a, j) => a - (i === j ? l : 0)));
+const eq = s => `<div class="eq"><span>${s}</span></div>`;
+
+/* A times v, every multiplication shown, then compare with λ·v */
+function av(A, v, lam) {
+  const expr = A.map(r => [r.map((a, j) => `${p(a)}·${p(v[j])}`).join(' + ')]);
+  let h = `<div class="eq">${m(A)}${col(v)}<b>=</b>${m(expr)}<b>=</b>${col(mulMat(A, v))}`;
+  if (lam !== undefined) h += `<b>=</b><span>${f(lam)}</span>${col(v)}`;
+  return h + '</div>';
+}
+/* matrix times matrix, every multiplication shown */
+function mm(A, B) {
+  const E = A.map(r => B[0].map((_, j) => r.map((a, k) => `${p(a)}·${p(B[k][j])}`).join(' + ')));
+  const C = A.map(r => B[0].map((_, j) => r.reduce((s, a, k) => s + a * B[k][j], 0)));
+  return `<div class="eq">${m(A)}${m(B)}<b>=</b>${m(E)}<b>=</b>${m(C)}</div>`;
+}
+/* dot product, every multiplication shown */
+function dot(u, v, name) {
+  const pr = u.map((a, i) => a * v[i]), s = pr.reduce((x, y) => x + y, 0);
+  return eq(`${name} = ${u.map((a, i) => `(${f(a)})(${f(v[i])})`).join(' + ')} = ${pr.map((x, i) => i ? (x < 0 ? '− ' + (-x) : '+ ' + x) : f(x)).join(' ')} = <strong>${f(s)}</strong>`);
+}
+/* A − λI with the diagonal subtraction shown */
+function sub(A, l) {
+  const mid = A.map((r, i) => r.map((a, j) => i === j ? `${f(a)} − ${p(l)}` : a));
+  return `<div class="eq">${m(A)}<b>−</b><span>${p(l)}</span>${m(Id(A.length))}<b>=</b>${m(mid)}<b>=</b>${m(shift(A, l))}</div>`;
+}
+/* row reduction, every step computed and shown (rows are 1-indexed). aug = draw the bar before the last column */
+function reduce(M0, ops, aug) {
+  let M = M0.map(r => r.slice());
+  let h = `<div class="eq">${m(M, aug)}</div>`;
+  for (const o of ops) {
+    let lab, ar = '';
+    if (o[0] === 'swap') {
+      const [, i, j] = o; lab = `swap R${i} ↔ R${j}`; ar = 'Just trade the two rows.';
+      [M[i-1], M[j-1]] = [M[j-1], M[i-1]];
+    } else if (o[0] === 'mul') {
+      const [, i, k] = o; const old = M[i-1]; const nw = old.map(x => x * k);
+      lab = `R${i} → ${k === -1 ? '−' : k}R${i}`;
+      ar = `<div class="eq">${p(k)}·${rv(old)}<b>=</b>${rv(nw)}</div>`; M[i-1] = nw;
+    } else if (o[0] === 'div') {
+      const [, i, d] = o; const old = M[i-1]; const nw = old.map(x => x / d);
+      lab = `R${i} → R${i} ÷ ${p(d)}`;
+      ar = `<div class="eq">${rv(old)}<b>÷</b><span>${p(d)}</span><b>=</b>${rv(nw)}</div>`; M[i-1] = nw;
+    } else {
+      const [, i, k, j] = o; const a = M[i-1], b = M[j-1]; const ak = Math.abs(k);
+      const nw = a.map((x, c) => x + k * b[c]); const s = k < 0 ? '−' : '+';
+      lab = `R${i} → R${i} ${s} ${ak === 1 ? '' : ak}R${j}`;
+      ar = ak === 1
+        ? `<div class="eq">${rv(a)}<b>${s}</b>${rv(b)}<b>=</b>${rv(nw)}</div>`
+        : `<div class="eq">${rv(a)}<b>${s}</b><span>${ak}</span>·${rv(b)}<b>=</b>${rv(a)}<b>${s}</b>${rv(b.map(x => x * ak))}<b>=</b>${rv(nw)}</div>`;
+      M[i-1] = nw;
+    }
+    h += `<div class="op"><div class="lab">${lab}</div>${ar.startsWith('<') ? ar : `<div class="now">${ar}</div>`}<div class="now">matrix now:</div><div class="eq">${m(M, aug)}</div></div>`;
+  }
+  return h;
+}
+const step = (t, body) => `<li><h4>${t}</h4>${body}</li>`;
+
+/* ---------- the cards ---------- */
+const cards = [];
+const fr = c => cards.push({ type: 'fr', ...c });
+const tf = c => cards.push({ type: 'tf', ...c });
+
+/* ===== Add cards here =====
+   Free response:
+   fr({key:'p1', tag:'Topic name',
+     q:`Problem text, e.g. Let A = ${m([[1,2],[3,4]])}. Find det A.`,
+     ans:'Final answer',
+     steps:[ step('Step title', `<p>Explain it.</p>${eq('1·4 − 2·3 = −2')}`) ],
+     tip:'One-line rule to remember.'});
+   True or False:
+   tf({key:'tf1', tag:'Topic name', a:true,
+     q:`Statement`, why:`Why it is true or false.`, ex:`Example or counterexample.`, tip:'Rule.'});
+   Then add each key to SRC below with its label (e.g. 'p1':'Test 1 · #1a'), in the order to show,
+   and optionally a FORM entry for its formula box.
+   Helpers: m(rows) matrix, col(v) column, rv(v) row, av(A,v,λ) A·v with products, mm(A,B), dot(u,v,'u·v'),
+   sub(A,λ) A − λI, reduce(M, [['swap',1,2],['mul',1,k],['div',1,d],['add',i,k,j]], aug) row reduction. */
+
+/* formula box shown on the back of a card, above the steps.
+   A line starting with = is a display formula; other lines are text with $inline$ math. KaTeX; plain text if it fails to load. */
+const kx = (t, d) => { try { return katex.renderToString(t, { displayMode: d, throwOnError: false }); } catch (e) { return t; } };
+const fl = (...lines) => lines.map(l => l.startsWith('=')
+  ? `<div class="fd">${kx(l.includes('\\\\ \\quad') ? '\\begin{aligned}' + l.slice(1).replace(/^(.*?)=/, '$1&=').split('\\\\ \\quad').join('\\\\ &\\quad') + '\\end{aligned}' : l.slice(1), true)}</div>`
+  : `<p>${l.replace(/\$([^$]+)\$/g, (_, t) => kx(t, false))}</p>`).join('');
+const FORM = {
+  // key: fl(String.raw`=\hat y = \frac{\vec y\cdot\vec u}{\vec u\cdot\vec u}\,\vec u`, String.raw`Text with $inline$ math.`),
+};
+/* textbook order, unit 1 → unit 7 */
+const SRC = {
+  // key: 'Test 1 · #1a',
+};
+const ORDER = Object.keys(SRC); // textbook order, unit 1 → unit 7
+cards.forEach(c => { c.src = SRC[c.key]; if (!c.src) throw new Error('no label ' + c.key); });
+cards.sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key));
+const MODES = [{ id: 'fr', name: 'Free response' }, { id: 'tf', name: 'True or False' }];
+MODES.forEach(md => cards.filter(c => c.type === md.id).forEach((c, i) => { c.n = i + 1; c.id = c.key; }));
+const LS = k => 'flashcards-' + k + '-v1'; // change the prefix per deck so progress doesn't mix
+const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(LS(k)) || 'null'); return v === null ? d : v; } catch (e) { return d; } };
+const store = (k, v) => { try { localStorage.setItem(LS(k), JSON.stringify(v)); } catch (e) {} };
+
+const stage = document.getElementById('stage');
+const chipsEl = document.getElementById('chips');
+const progress = document.getElementById('progress');
+const flipbtn = document.getElementById('flipbtn');
+const shufBtn = document.getElementById('shuf');
+const modesEl = document.getElementById('modes');
+const nOf = t => cards.filter(c => c.type === t).length;
+document.getElementById('batch').textContent = `Course name · ${nOf('fr')} free response · ${nOf('tf')} true or false`;
+
+let status = load('status', {}), picked = load('picked', {}), onlyMiss = !!load('miss', false);
+let mode = load('mode', 'fr'); if (!MODES.some(x => x.id === mode)) mode = 'fr';
+let order = [], idx = 0, flipped = false, shuffled = false;
+const save = () => { store('status', status); store('picked', picked); };
+const cur = () => cards[order[idx]];
+const inMode = c => c.type === mode;
+
+function buildModes() {
+  modesEl.innerHTML = MODES.map(md => `<button class="mode" type="button" data-m="${md.id}" aria-pressed="${md.id === mode}">${md.name}<small>${nOf(md.id)} cards</small></button>`).join('');
+}
+function shuffleArr(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function buildOrder(keepId) {
+  let base = cards.map((c, i) => i).filter(i => inMode(cards[i]) && !(onlyMiss && status[cards[i].id] === 'got'));
+  if (shuffled) shuffleArr(base);
+  order = base;
+  const k = keepId ? order.findIndex(i => cards[i].id === keepId) : -1;
+  idx = k >= 0 ? k : 0;
+}
+function chips() {
+  chipsEl.classList.toggle('missonly', onlyMiss);
+  const items = cards.map((c, i) => ({ c, i })).filter(o => inMode(o.c));
+  chipsEl.innerHTML = `<div class="cg">${items.map(({ c, i }) =>
+    `<button class="chip ${i === order[idx] ? 'cur' : ''} ${status[c.id] || ''}" data-i="${i}" type="button" aria-label="Card ${c.n}, ${c.src}" title="${c.src}">${c.n}</button>`).join('')}</div>`;
+  const got = order.filter(i => status[cards[i].id] === 'got').length;
+  progress.textContent = order.length ? `${onlyMiss ? 'Missed only · ' : ''}${shuffled ? 'Shuffled · ' : ''}Card ${idx + 1} of ${order.length} · ${got} marked got it` : (nOf(mode) ? 'No missed cards left' : 'No cards yet');
+}
+const pill = c => status[c.id] === 'got' ? '<span class="mk got">Got it</span>' : status[c.id] === 'again' ? '<span class="mk again">Review again</span>' : '';
+let toastTimer = 0;
+function toast(kind, c, msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg || ((kind === 'got' ? '✓ Got it' : '✓ Marked review again') + ' · ' + c.src);
+  t.className = kind + ' show'; clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = kind; }, 1700);
+}
+function refreshMark() {
+  const c = cur(); if (!c) return;
+  const no = stage.querySelector('.no'); if (no) { no.querySelectorAll('.mk').forEach(x => x.remove()); no.insertAdjacentHTML('beforeend', pill(c)); }
+  stage.querySelectorAll('[data-r]').forEach(b => {
+    const on = status[c.id] === b.dataset.r;
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+    b.textContent = (on ? '✓ ' : '') + (b.dataset.r === 'got' ? 'Got it' : 'Review again');
+  });
+}
+const TF = v => v ? 'TRUE' : 'FALSE';
+function render(anim) {
+  if (!order.length) {
+    stage.innerHTML = !nOf(mode) ? `<div class="card"><p class="empty">No cards yet.</p><p>Add cards in the script to fill this mode.</p></div>` : `<div class="card"><p class="empty">No missed cards here.</p><p>Every ${mode === 'tf' ? 'True or False' : 'free response'} card is marked "got it". Turn off "Only review missed" to see them all again.</p></div>`;
+    flipbtn.textContent = 'Flip card'; chips(); return;
+  }
+  const c = cur(), isTF = c.type === 'tf', kind = isTF ? 'True or False' : 'Problem';
+  if (!flipped) {
+    stage.innerHTML = `<div class="card front ${anim ? 'flip' : ''}" id="face" role="button" tabindex="0" aria-label="${c.src}. Tap to flip.">
+      <div class="head"><span class="no">${c.src}${pill(c)}</span><span class="tag">${c.tag}</span></div>
+      <div class="q">${c.q}</div>
+      ${isTF ? `<div class="tfbtns"><button class="btn good" type="button" data-tf="1">True</button><button class="btn warn" type="button" data-tf="0">False</button></div><p class="hint">Pick one, or tap the card to just see the answer.</p>` : '<p class="hint">Tap to see the solution</p>'}</div>`;
+    flipbtn.textContent = 'Flip card';
+  } else {
+    const pk = picked[c.id];
+    const verdict = isTF && pk !== undefined ? `<div class="verdict ${pk === c.a ? 'ok' : 'bad'}">You said ${TF(pk)}. ${pk === c.a ? '✓ Correct' : '✗ Not quite'}</div>` : '';
+    const body = isTF
+      ? `${verdict}<div class="answer"><small>Answer</small>${TF(c.a)}</div><ol class="steps">${step('Why', `<p>${c.why}</p>`)}${step(c.a ? 'Example' : 'Counterexample', `<p>${c.ex}</p>`)}</ol>`
+      : `<div class="answer"><small>Answer</small>${c.ans}</div>${FORM[c.key] ? `<div class="formula"><small>Formula</small>${FORM[c.key]}</div>` : ''}<ol class="steps">${c.steps.join('')}</ol>`;
+    stage.innerHTML = `<article class="card back ${anim ? 'flip' : ''}" title="Click the card to flip back to the question">
+      <div class="head"><span class="no">${c.src} · ${isTF ? 'Answer' : 'Solution'}${pill(c)}</span><span class="tag">${c.tag}</span></div>
+      ${isTF ? `<div class="q">${c.q}</div>` : ''}
+      ${body}
+      <div class="tip"><b>Remember</b>${c.tip}</div>
+      <p class="hint">Click anywhere on the card (not on a matrix) to flip back to the question.</p>
+      <div class="rate"><button class="btn good ${status[c.id] === 'got' ? 'on' : ''}" data-r="got" type="button" aria-pressed="${status[c.id] === 'got'}">${status[c.id] === 'got' ? '✓ ' : ''}Got it</button><button class="btn warn ${status[c.id] === 'again' ? 'on' : ''}" data-r="again" type="button" aria-pressed="${status[c.id] === 'again'}">${status[c.id] === 'again' ? '✓ ' : ''}Review again</button></div>
+    </article>`;
+    flipbtn.textContent = 'Show question';
+  }
+  chips();
+}
+function go(i) { if (!order.length) return; idx = (i + order.length) % order.length; flipped = false; render(true); }
+function flip() { if (!order.length) return; flipped = !flipped; render(true); }
+function answerTF(v) {
+  const c = cur(); if (!c || c.type !== 'tf' || flipped) return;
+  picked[c.id] = v; status[c.id] = v === c.a ? 'got' : 'again'; save();
+  toast(status[c.id], c, (v === c.a ? '✓ Correct' : '✗ Not quite') + ' · added to ' + (v === c.a ? 'got it' : 'review again'));
+  flipped = true; buildMiss(); render(true);
+}
+
+let armed = false, armTimer = 0;
+function buildMiss() {
+  const wrong = cards.filter(c => inMode(c) && status[c.id] === 'again').length;
+  if (!wrong) armed = false;
+  const miss = cards.filter(c => inMode(c) && status[c.id] !== 'got').length;
+  document.getElementById('missrow').innerHTML = `<label class="opt ${onlyMiss ? 'on' : ''}"><input type="checkbox" id="onlymiss" ${onlyMiss ? 'checked' : ''}><span class="box" aria-hidden="true">✓</span><span class="ot"><b>Only review missed</b>Hide cards marked "got it" (grays them out above)</span><span class="cnt">${miss}/${nOf(mode)}</span></label><button class="btn clr" id="clrwrong" type="button" ${wrong ? '' : 'disabled'}>${armed ? `Tap again to unmark ${wrong}` : `Clear wrong marks (${wrong})`}</button>`;
+}
+document.getElementById('missrow').addEventListener('click', e => {
+  if (!e.target.closest('#clrwrong')) return;
+  if (!armed) { armed = true; buildMiss(); clearTimeout(armTimer); armTimer = setTimeout(() => { armed = false; buildMiss(); }, 4000); return; }
+  clearTimeout(armTimer); armed = false;
+  const keep = order.length ? cur().id : null;
+  cards.forEach(c => { if (inMode(c) && status[c.id] === 'again') { delete status[c.id]; delete picked[c.id]; } });
+  save(); buildOrder(keep); buildMiss(); render(false);
+});
+document.getElementById('missrow').addEventListener('change', e => {
+  onlyMiss = e.target.checked; store('miss', onlyMiss);
+  const keep = order.length ? cur().id : null; buildOrder(keep); flipped = false; buildMiss(); render(false);
+});
+modesEl.addEventListener('click', e => {
+  const b = e.target.closest('[data-m]'); if (!b || b.dataset.m === mode) return;
+  mode = b.dataset.m; store('mode', mode); shuffled = false; shufBtn.textContent = 'Shuffle cards';
+  buildModes(); buildOrder(null); flipped = false; buildMiss(); render(false);
+});
+chipsEl.addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; const k = order.indexOf(+b.dataset.i); if (k >= 0) go(k); });
+stage.addEventListener('click', e => {
+  const t = e.target.closest('[data-tf]'); if (t) { answerTF(t.dataset.tf === '1'); return; }
+  const r = e.target.closest('[data-r]');
+  if (r) {
+    status[cur().id] = r.dataset.r; save(); toast(r.dataset.r, cur()); refreshMark();
+    if (onlyMiss) {
+      const nxt = order[idx + 1] !== undefined ? cards[order[idx + 1]].id : null;
+      buildOrder(r.dataset.r === 'got' ? nxt : cur().id); flipped = false; buildMiss(); render(true); return;
+    }
+    chips(); buildMiss(); if (r.dataset.r === 'got' && idx < order.length - 1) go(idx + 1); return;
+  }
+  if (e.target.closest('#face') || (flipped && !e.target.closest('button,a,.eq') && e.target.closest('.card'))) flip();
+});
+stage.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.id === 'face') { e.preventDefault(); flip(); } });
+document.getElementById('prev').onclick = () => go(idx - 1);
+document.getElementById('next').onclick = () => go(idx + 1);
+flipbtn.onclick = flip;
+shufBtn.onclick = () => {
+  const keep = order.length ? cur().id : null;
+  if (!shuffled) { shuffled = true; shufBtn.textContent = 'Back to original order'; buildOrder(null); }
+  else { shuffled = false; shufBtn.textContent = 'Shuffle cards'; buildOrder(keep); }
+  flipped = false; render(true); window.scrollTo({ top: 0 });
+};
+document.getElementById('reshuf').onclick = () => { shuffled = true; shufBtn.textContent = 'Back to original order'; buildOrder(null); flipped = false; render(true); window.scrollTo({ top: 0 }); };
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea,summary')) return;
+  if (e.key === 'ArrowRight') go(idx + 1);
+  else if (e.key === 'ArrowLeft') go(idx - 1);
+  else if ((e.key === 't' || e.key === 'f') && order.length && cur().type === 'tf' && !flipped) answerTF(e.key === 't');
+  else if (e.key === ' ' && !e.target.closest('button,[role=button]')) { e.preventDefault(); flip(); }
+});
+buildModes(); buildOrder(null); buildMiss(); render(false);
+</script>
+</body></html>
